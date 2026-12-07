@@ -263,3 +263,409 @@ dd { margin: 0; font-weight: 650; white-space: nowrap; }
   .controls { padding: 1.15rem; }
   .legend { padding-inline: 0.75rem; }
 }
+
+.demo-picker {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.graph-card .diagram-board { background-image: none; }
+.chemistry-card { align-self: start; }
+.molecule-toolbar, .molecule-tool-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.molecule-toolbar { gap: 0.65rem 1rem; padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--line); }
+.molecule-tool-group button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+.molecule-tool-group button[aria-pressed="true"] { background: #eee8fb; color: var(--violet); border-color: #d8c9ee; }
+.molecule-board {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #faf8ff;
+  background-image: radial-gradient(#ded7ed 1px, transparent 1px);
+  background-size: 20px 20px;
+  user-select: none;
+  touch-action: none;
+}
+.molecule-atom { cursor: grab; }
+.molecule-atom circle { fill: var(--paper); stroke: #bcb3d1; stroke-width: 1.5; }
+.molecule-atom text { font-size: 16px; font-weight: 700; pointer-events: none; }
+.molecule-atom[data-active="true"] circle, .molecule-atom:focus-visible circle { stroke: var(--violet); stroke-width: 3; }
+.molecule-atom[data-overflow="true"] circle { stroke: var(--orange); stroke-width: 3; }
+.molecule-bond { cursor: pointer; }
+.molecule-bond-line { stroke: #44405d; stroke-width: 2.6; stroke-linecap: round; }
+.molecule-bond-hit { stroke: transparent; stroke-width: 22; }
+.molecule-bond[data-active="true"] .molecule-bond-line, .molecule-bond:focus-visible .molecule-bond-line { stroke: var(--violet); }
+.molecule-bond-preview .molecule-bond-line { stroke: var(--violet); stroke-dasharray: 6 6; }
+.molecule-formula { align-self: flex-start; font-size: 1.45rem; }
+.molecule-help { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+.chemical-form {
+  display: grid;
+  gap: 0.55rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+.chemical-form label { font-weight: 650; }
+.chemical-form button, .chemical-back { justify-self: start; align-self: flex-start; }
+.chemical-examples { display: grid; gap: 0.45rem; margin-top: 0.35rem; }
+.chemical-examples strong { font-size: 0.9rem; }
+.chemical-example-buttons { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chemical-example-buttons button { padding-inline: 0.55rem; }
+.chemical-example-buttons button[aria-pressed="true"] { background: #eee8fb; border-color: var(--violet); }
+.chemical-groups div { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0.55rem; }
+.chemical-groups dt { color: var(--violet); font-weight: 700; }
+.chemical-groups dd { white-space: normal; font-weight: 400; line-height: 1.45; }
+.ion-result { padding: clamp(1.25rem, 4vw, 2.25rem); }
+.ion-result h2 { margin: 0; font-size: 1.5rem; }
+.ion-result .molecule-formula { margin: 0.35rem 0 1.4rem; color: var(--violet); font-weight: 700; }
+.ion-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.4rem;
+  padding: 0;
+  list-style: none;
+}
+.ion-list li {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #faf8ff;
+}
+.ion-list li span:last-child { color: var(--muted); font-size: 0.9rem; }
+.ion-symbol { color: var(--violet); font-size: 1.7rem; }
+.ion-balance { margin: 0; font-weight: 650; }
+.composition-help { margin-top: 0.85rem; }
+.graph-card { align-self: start; }
+.graph-form { display: grid; gap: 0.7rem; }
+.graph-controls label { font-weight: 650; }
+.graph-controls input, .graph-controls select, .chemical-form input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #d8c9ee;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.graph-controls input[aria-invalid="true"], .chemical-form input[aria-invalid="true"] { border-color: var(--orange); }
+.graph-controls #graph-help { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.graph-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.graph-list { list-style: none; margin: 0; padding: 0; }
+.graph-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding-block: 0.45rem;
+  border-top: 1px solid var(--line);
+}
+.graph-list code { overflow-wrap: anywhere; }
+.graph-list li[aria-current="true"] { background: #f5f1fb; }
+.graph-empty { margin: 0; color: var(--muted); }
+.graph-intersections {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.graph-intersections legend { padding: 0 0.5rem 0 0; font-weight: 700; }
+.graph-intersections label { display: grid; gap: 0.25rem; font-size: 0.9rem; }
+.graph-intersections select { min-width: 0; border-left-width: 3px; }
+.graph-intersections select:focus-visible { outline: 3px solid var(--violet); outline-offset: 4px; }
+.graph-intersections p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.graph-crossings { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.graph-crossings li + li { margin-top: 0.25rem; }
+
+@media (min-width: 761px) {
+  .graph-controls { grid-area: 1 / 2; }
+  .graph-card { grid-area: 1 / 1; }
+}
+
+.fit-drawing {
+  margin-left: auto;
+  min-height: 2rem;
+  padding: 0.15rem 0.5rem;
+  border: none;
+  border-radius: 0.4rem;
+  color: var(--violet);
+  background: transparent;
+  font-weight: 650;
+}
+
+.fit-drawing:hover { background: #eee8fb; }
+
+.editor-controls { gap: 1.1rem; }
+
+.canvas-instruction, .editor-error, .editor-status {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.canvas-instruction {
+  min-height: 3.25rem;
+  display: flex;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.editor-canvas {
+  position: relative;
+  user-select: none;
+}
+
+.altitude-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px dashed var(--teal);
+  border-radius: 0.65rem;
+  background: #e8f5f0;
+  color: var(--teal);
+  font-weight: 700;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.altitude-handle:hover, .altitude-handle:active { background: #d6eee5; }
+.altitude-handle:active { cursor: grabbing; }
+
+.editor-button {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #d8c9ee;
+  border-radius: 0.62rem;
+  background: var(--paper);
+  color: var(--violet);
+  font-weight: 650;
+}
+
+.editor-button:hover:not(:disabled) { background: #eee8fb; }
+
+.editor-button:disabled {
+  cursor: default;
+  border-color: var(--line);
+  background: #f1eef6;
+  color: #635c75;
+}
+
+.editor-files { border-top: 1px solid var(--line); }
+.editor-files:first-child { border-top: 0; padding-top: 0; }
+
+.coordinates summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  padding-top: 0.76rem;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.coordinates form, .editor-files {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.coordinates form { padding-top: 0.35rem; }
+
+.coordinates label { font-size: 0.94rem; font-weight: 650; }
+
+.coordinate-fields, .file-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.coordinates input, .coordinates select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  margin-top: 0.2rem;
+  border: 1px solid #d8c9ee;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.coordinates summary:focus-visible,
+.coordinates select:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 4px;
+}
+
+.editor-files { padding-top: 1rem; }
+
+.new-drawing { justify-self: start; }
+
+.editor-error { color: #9b351f; }
+.editor-status { color: var(--teal); }
+
+.drawing-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-toolbar button {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.drawing-toolbar button:hover,
+.drawing-toolbar button[aria-pressed="true"] {
+  color: var(--violet);
+  background: #eee8fb;
+}
+
+.drawing-toolbar button[aria-pressed="true"] { border-color: #dfd3f4; }
+
+.drawing-tool-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.drawing-tool-surface.keyboard-surface { pointer-events: none; }
+
+.drawing-tool-surface:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: -3px;
+}
+
+.drawing-tool-surface i {
+  position: absolute;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.point-menu {
+  position: absolute;
+  z-index: 2;
+  width: 13.5rem;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--paper);
+  box-shadow: 0 8px 22px #241c3b22;
+}
+
+.point-menu button {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-radius: 0.45rem;
+  text-align: left;
+  background: transparent;
+  color: var(--violet);
+  font-weight: 650;
+}
+
+.point-menu button:hover,
+.point-menu button:focus-visible {
+  background: #eee8fb;
+  outline-offset: -2px;
+}
+
+.legend .selection-status {
+  gap: 0.65rem;
+  color: var(--teal);
+  flex-wrap: wrap;
+}
+
+.line-span-picker { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+.line-span-picker select, .line-span-enable, .construction-picker {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #d4cde7;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: var(--teal);
+  font: inherit;
+}
+
+.delete-selection {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #edcac1;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: #9b351f;
+  font-weight: 650;
+}
+
+.delete-selection:hover { background: #fff1ec; }
+
+.undo-deletion { justify-self: start; }
+
+.point-rename {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.3rem;
+}
+
+.point-rename label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.point-rename input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #d8c9ee;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.point-rename button {
+  border: 1px solid #d8c9ee;
+  text-align: center;
+}
+
+.altitude-handle span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
