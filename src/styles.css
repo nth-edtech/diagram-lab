@@ -418,11 +418,14 @@ dd { margin: 0; font-weight: 650; white-space: nowrap; }
 
 .canvas-instruction {
   min-height: 3.25rem;
-  display: flex;
+  display: grid;
   align-items: center;
   padding: 0.7rem 1.2rem;
   border-bottom: 1px solid var(--line);
 }
+
+.canvas-instruction > p { grid-area: 1 / 1; margin: 0; }
+.canvas-instruction-reserve { visibility: hidden; }
 
 .editor-canvas {
   position: relative;
@@ -546,6 +549,12 @@ dd { margin: 0; font-weight: 650; white-space: nowrap; }
 
 .drawing-toolbar button[aria-pressed="true"] { border-color: #dfd3f4; }
 
+.drawing-toolbar .quick-construction {
+  margin-inline-start: auto;
+  color: var(--violet);
+  cursor: pointer;
+}
+
 .drawing-tool-surface {
   position: absolute;
   inset: 0;
@@ -603,9 +612,37 @@ dd { margin: 0; font-weight: 650; white-space: nowrap; }
 }
 
 .legend .selection-status {
+  display: flex;
+  align-items: center;
   gap: 0.65rem;
   color: var(--teal);
   flex-wrap: wrap;
+}
+
+.segment-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.segment-note-form input {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #d8c9ee;
+  border-radius: 0.45rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.segment-note {
+  pointer-events: none;
+  font-weight: 650;
+  stroke: #faf8ff;
+  stroke-width: 3px;
+  paint-order: stroke;
 }
 
 .line-span-picker { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -668,4 +705,20 @@ dd { margin: 0; font-weight: 650; white-space: nowrap; }
   max-width: 100%;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.masthead-studio .masthead-content, .studio-page { width: min(1800px, calc(100% - 1.5rem)); margin-inline: auto; }
+.masthead-studio .masthead-content { min-height: 3.3rem; gap: .9rem; }
+.masthead-studio .brand { flex-shrink: 0; font-size: 1rem; }
+.masthead-studio .brand-mark { width: 1.75rem; height: 1.75rem; font-size: 1.1rem; }
+.masthead-studio .demo-picker { display: flex; flex-wrap: nowrap; overflow-x: auto; min-width: 0; border: 0; background: none; padding: .25rem; }
+.masthead-studio .demo-picker button { min-width: auto; min-height: 2.15rem; padding: .35rem .65rem; white-space: nowrap; font-size: .85rem; }
+.studio-page { padding-block: .6rem 2rem; }
+.studio-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 650px) {
+  .masthead-studio .masthead-content, .studio-page { width: calc(100% - .85rem); }
+  .masthead-studio .masthead-content { min-height: 2.8rem; gap: .3rem; }
+  .masthead-studio .brand { font-size: 0; gap: 0; }
+  .masthead-studio .demo-picker button { min-height: 2.4rem; }
 }

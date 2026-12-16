@@ -28,9 +28,11 @@ export type PointConstraint = { kind: 'midpoint'; base: LineRef; ends?: [number,
 type SpecialConstraint = Extract<PointConstraint, { kind: 'midpoint' | 'projection' | 'bisector' }>
 type Axis = [Coordinate, Coordinate]
 export type EqualSidesMark = { vertex: number; ends: [number, number]; bases: [LineRef, LineRef] }
+export type SegmentNote = { base: LineRef; ends: [number, number]; text: string }
 export type Geometry = {
   points: (Coordinate | null)[]; shapes: Shape[]; constraints?: Record<number, PointConstraint>; axes?: Partial<Record<LineRef, Axis>>
   equalSides?: EqualSidesMark[]
+  segmentNotes?: SegmentNote[]
   hiddenShapes?: LineRef[]
 }
 
@@ -40,6 +42,7 @@ const sideVertices: Record<LegacySide, [number, number]> = { AB: [0, 1], BC: [1,
 export const limit = 200
 export const coordinateLimit = 100
 export const snapRadius = 14
+export const segmentNoteLimit = 80
 
 function isConstructionSnap(snap: PointConstraint): snap is SpecialConstraint {
   return snap.kind === 'midpoint' || snap.kind === 'projection' || snap.kind === 'bisector'
@@ -313,6 +316,48 @@ export function rayTip(drawing: TriangleDrawing, id: LineRef, vertex: number) {
 export function isLineMember(constraint: PointConstraint | undefined, base: LineRef) {
   if (constraint?.kind === 'intersection') return constraint.base === base || constraint.other === base
   return constraint && constraint.kind !== 'angleBisector' && constraint.kind !== 'triangleVertex' && constraint.base === base
+}
+
+export function segmentMembers(drawing: TriangleDrawing, base: LineRef, endpoints: [number, number]) {
+  const members = new Set(endpoints)
+  for (const [id, constraint] of Object.entries(drawing.geometry?.constraints ?? {})) {
+    if (!isLineMember(constraint, base)) continue
+    members.add(Number(id))
+    if (constraint.kind === 'split') members.add(constraint.outer)
+  }
+  return members
+}
+
+function validNoteSpan(drawing: TriangleDrawing, base: LineRef, ends: [number, number]) {
+  const endpoints = segmentEndpoints(drawing, base)
+  if (!endpoints || ends[0] === ends[1]) return false
+  const members = segmentMembers(drawing, base, endpoints)
+  return ends.every((id) => members.has(id))
+}
+
+function sameNoteSpan(note: SegmentNote, base: LineRef, ends: [number, number]) {
+  return note.base === base && ends.every((id) => note.ends.includes(id))
+}
+
+export function segmentNote(drawing: TriangleDrawing, base: LineRef, ends: [number, number]) {
+  return drawing.geometry?.segmentNotes?.find((note) => sameNoteSpan(note, base, ends))?.text ?? ''
+}
+
+export function withSegmentNote(drawing: TriangleDrawing, base: LineRef, ends: [number, number], input: string) {
+  const text = input.trim()
+  if (text.length > segmentNoteLimit || /[\p{Cc}\p{Cf}]/u.test(text) || !validNoteSpan(drawing, base, ends)) return undefined
+  const geometry = { ...extraGeometry(drawing) }
+  const notes = geometry.segmentNotes ?? []
+  const index = notes.findIndex((note) => sameNoteSpan(note, base, ends))
+  if ((notes[index]?.text ?? '') === text) return drawing
+  if (index < 0 && notes.length >= limit) return undefined
+  const next = [...notes]
+  if (index < 0) next.push({ base, ends, text })
+  else if (text) next[index] = { base, ends, text }
+  else next.splice(index, 1)
+  if (next.length) geometry.segmentNotes = next
+  else delete geometry.segmentNotes
+  return { ...drawing, geometry }
 }
 
 function isConstructedLine(drawing: TriangleDrawing, id: LineRef) {
@@ -857,13 +902,26 @@ function removeDependents(drawing: TriangleDrawing, point?: number, shapeId?: Li
     return ref === undefined ? [] : [ref]
   })
   if (hiddenShapes?.length) geometry.hiddenShapes = hiddenShapes
+  if (previous.segmentNotes?.length) {
+    const remaining = legacyPoint ? {
+      ...drawing, vertices: drawing.vertices.filter((_, index) => index !== point), hiddenSides: undefined, geometry,
+    } : { ...drawing, geometry }
+    const notes = previous.segmentNotes.flatMap(({ base, ends: [first, second], text }): SegmentNote[] => {
+      const source = remapBase(base)
+      const a = remapPoint(first)
+      const b = remapPoint(second)
+      return source !== undefined && a !== undefined && b !== undefined && validNoteSpan(remaining, source, [a, b])
+        ? [{ base: source, ends: [a, b], text }] : []
+    })
+    if (notes.length) geometry.segmentNotes = notes
+  }
   return { geometry, remapPoint, remapSide, removedPoints }
 }
 
 export function readGeometry(value: unknown, drawing: TriangleDrawing, isCoordinate: (value: unknown) => value is Coordinate): Geometry {
   const invalid = () => { throw new Error('Dữ liệu dựng hình không hợp lệ.') }
   if (typeof value !== 'object' || value === null) return invalid()
-  const { points, shapes, constraints, axes, equalSides, hiddenShapes } = value as Partial<Geometry>
+  const { points, shapes, constraints, axes, equalSides, hiddenShapes, segmentNotes } = value as Partial<Geometry>
   if (!Array.isArray(points) || points.length > limit * 2 || !points.every((point) => point === null || isCoordinate(point))
       || !Array.isArray(shapes) || shapes.length > limit) return invalid()
 
@@ -991,6 +1049,19 @@ export function readGeometry(value: unknown, drawing: TriangleDrawing, isCoordin
           || !Array.isArray(mark.bases) || mark.bases.length !== 2 || !mark.bases.every((base) => segmentEndpoints(withShapes, base))) return invalid()
       return { vertex: mark.vertex, ends: mark.ends, bases: mark.bases }
     })
+  }
+  if (segmentNotes !== undefined) {
+    if (!Array.isArray(segmentNotes) || segmentNotes.length > limit) return invalid()
+    const notes: SegmentNote[] = []
+    for (const note of segmentNotes) {
+      if (!note || typeof note !== 'object') return invalid()
+      const { base, ends, text } = note
+      if (!Array.isArray(ends) || ends.length !== 2 || !ends.every(isPoint) || !validNoteSpan(withShapes, base, ends)
+          || typeof text !== 'string' || text.length > segmentNoteLimit || !text.trim() || /[\p{Cc}\p{Cf}]/u.test(text)
+          || notes.some((other) => sameNoteSpan(other, base, ends))) return invalid()
+      notes.push({ base, ends, text: text.trim() })
+    }
+    if (notes.length) validGeometry.segmentNotes = notes
   }
   return validGeometry
 }

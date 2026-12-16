@@ -36,7 +36,7 @@ const doubleTapDelay = 500
 const doubleTapDistance = 10
 const intersectionLabel = 'Giao điểm'
 
-export function DrawingToolbar({ tool, onChange }: { tool: DrawingTool; onChange: (tool: ToolbarTool) => void }) {
+export function DrawingToolbar({ tool, onChange, children }: { tool: DrawingTool; onChange: (tool: ToolbarTool) => void; children?: ReactNode }) {
   return (
     <div className="drawing-toolbar" role="group" aria-label="Công cụ hình học">
       {(Object.keys(toolLabels) as ToolbarTool[]).map((value) => (
@@ -44,6 +44,7 @@ export function DrawingToolbar({ tool, onChange }: { tool: DrawingTool; onChange
           {toolLabels[value]}
         </button>
       ))}
+      {children}
     </div>
   )
 }
@@ -328,7 +329,14 @@ export function DrawingToolSurface({ tool, layer, commit, undoSegment, segmentSo
     layer.current?.showSegmentPreview(null)
   }, [layer])
 
+  const constructing = Boolean(constructionMode)
   useEffect(() => {
+    if (constructing) {
+      releaseShift()
+      hideLineGuide()
+      setMenu(null)
+      return
+    }
     if (shiftAnchor.current !== activePoint) releaseShift()
     const current = layer.current
     if (activePoint !== null && shiftAnchor.current === activePoint && cursor.current && current?.points.has(activePoint)) {
@@ -379,7 +387,7 @@ export function DrawingToolSurface({ tool, layer, commit, undoSegment, segmentSo
       window.removeEventListener('keyup', keyUp, true)
       window.removeEventListener('blur', blur)
     }
-  }, [activePoint, hideLineGuide, layer, releaseShift, tool, undoSegment])
+  }, [activePoint, constructing, hideLineGuide, layer, releaseShift, tool, undoSegment])
 
   useEffect(() => {
     if (!menu) return
@@ -705,6 +713,7 @@ export function DrawingToolSurface({ tool, layer, commit, undoSegment, segmentSo
   function leave(event: PointerEvent<HTMLDivElement>) {
     cursor.current = null
     hideLineGuide()
+    if (constructionMode?.preview) layer.current?.showConstructionPreview()
     if (shiftAnchor.current !== null) layer.current?.showSegmentPreview(null)
     if (pointMode) cancel(event)
   }
@@ -754,9 +763,13 @@ export function DrawingToolSurface({ tool, layer, commit, undoSegment, segmentSo
 
   const menuHeight = menu?.rename ? 128 : 104
   const menuBelow = menu && menu.position[1] + menuHeight + 10 <= (layer.current?.board.canvasHeight ?? 0)
+  const instruction = constructionMode?.hint ?? (message || help)
   return (
     <>
-      <p className="canvas-instruction" aria-live="polite">{constructionMode?.hint ?? (message || help)}</p>
+      <div className="canvas-instruction">
+        <p aria-live="polite">{instruction}</p>
+        {constructionMode && <p className="canvas-instruction-reserve" aria-hidden="true">{help}</p>}
+      </div>
       <div className="editor-canvas" tabIndex={-1} onContextMenuCapture={context}
         onPointerDownCapture={pointMode ? start : undefined} onPointerMoveCapture={move}
         onPointerUpCapture={pointMode ? finish : undefined} onPointerCancelCapture={pointMode ? cancel : undefined}

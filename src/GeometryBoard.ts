@@ -1,6 +1,6 @@
 import type JXG from 'jsxgraph'
 import { constructionExtensions, constructionMarks } from './constructionMarks'
-import { canSlidePoint, drawingLine, drawingPositions, extraGeometry, extraPointStart, isShapeHidden, segmentEndpoints, type DrawingSelection, type DrawingTool, type LineRef, type ShapeTool } from './geometry'
+import { canSlidePoint, drawingLine, drawingPositions, extraGeometry, extraPointStart, isShapeHidden, midpoint, segmentEndpoints, type DrawingSelection, type DrawingTool, type LineRef, type ShapeTool } from './geometry'
 import type { LineSpan } from './straightLine'
 import type { Coordinate, TriangleDrawing } from './triangleDrawing'
 
@@ -147,6 +147,25 @@ export function drawGeometry(
   })
 
   const segments = new Map([...lines].filter(([id]) => segmentEndpoints(drawing, id)))
+  for (const { base, ends: [first, second], text } of geometry.segmentNotes ?? []) {
+    const position = (): Coordinate | undefined => {
+      const a = livePosition(first)
+      const b = livePosition(second)
+      if (!a || !b) return undefined
+      const dx = (b[0] - a[0]) * board.unitX
+      const dy = (b[1] - a[1]) * board.unitY
+      const length = Math.hypot(dx, dy)
+      if (length < 1e-8) return undefined
+      const [x, y] = midpoint(a, b)
+      const offset = (dx > 0 || (dx === 0 && dy < 0) ? 15 : -15) / length
+      return [x - dy * offset / board.unitX, y + dx * offset / board.unitY]
+    }
+    board.create('text', [() => position()?.[0] ?? 0, () => position()?.[1] ?? 0, text], {
+      ...quiet, anchorX: 'middle', anchorY: 'middle', display: 'internal', parse: false,
+      cssClass: 'segment-note', fontSize: 14, strokeColor: ink, layer: 9,
+      visible: () => !isShapeHidden(getDrawing(), base) && Boolean(position()),
+    })
+  }
   const extensions: BoardGeometry['extensions'] = new Map()
   let extensionDrawing = drawing
   let extensionPaths = constructionExtensions(drawing, livePosition)

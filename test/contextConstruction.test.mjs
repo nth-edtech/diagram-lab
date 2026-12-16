@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { constructionMarks } from '../src/constructionMarks.ts'
-import { constructBisector, constructMidpoint, constructTriangle, previewBisector, previewTriangle } from '../src/contextConstruction.ts'
+import { constructBisector, constructMidpoint, constructTriangle, previewBisector, previewTriangle, previewTrianglePreset } from '../src/contextConstruction.ts'
 import { canSlidePoint, drawingLine, geometryIssue, intersectionPoints, positionOf, slidePoint, withGeometry, withoutSegment } from '../src/geometry.ts'
 import { emptyDrawing, readDrawing } from '../src/triangleDrawing.ts'
 
@@ -56,6 +56,24 @@ test('chỉ vẽ ba cung trong tam giác đều trên đoạn con dù có trung 
 })
 
 for (const kind of ['right', 'rightIsosceles', 'equilateral']) {
+  test(`đặt mẫu ${kind} vào bản vẽ và giữ quan hệ khi mở lại rồi kéo`, () => {
+    const original = base()
+    const { source, preview } = previewTrianglePreset(original, kind, [0, 3])
+    const placed = reopen(constructTriangle(source, kind, preview))
+    assert.equal(original.geometry.shapes.length, 1)
+    assert.equal(placed.geometry.shapes.length, 4)
+    const [a, b] = preview.relation.ends
+    const apex = b + 1
+    near((positionOf(placed, a)[0] + positionOf(placed, b)[0]) / 2)
+    near((positionOf(placed, a)[1] + positionOf(placed, apex)[1]) / 2, 3)
+    const moved = move(placed, b, [3, 1])
+    const ab = vector(positionOf(moved, a), positionOf(moved, b))
+    const ac = vector(positionOf(moved, a), positionOf(moved, apex))
+    near(cosine(ab, ac), kind === 'equilateral' ? 0.5 : 0)
+    if (kind !== 'right') near(Math.hypot(...ab), Math.hypot(...ac))
+    assert.equal(geometryIssue(moved), null)
+  })
+
   test(`dựng tam giác ${kind} và giữ góc, cạnh sau khi xoay và mở lại`, () => {
     const original = base()
     const preview = previewTriangle(original, edge, kind, [5, -3])

@@ -50,6 +50,18 @@ export function previewTriangle(drawing: TriangleDrawing, { base, ends }: Edge, 
   return { a, b, apex: triangleVertex(a, b, along, height), relation }
 }
 
+export function previewTrianglePreset(drawing: TriangleDrawing, kind: TriangleKind, [x, y]: Coordinate) {
+  const width = 2.8
+  const height = width * (kind === 'equilateral' ? Math.sqrt(3) / 2 : kind === 'rightIsosceles' ? 1 : 0.7)
+  const start: Coordinate = [x - width / 2, y - height / 2]
+  const end: Coordinate = [x + width / 2, y - height / 2]
+  const source = withGeometry(drawing, { kind: 'segment', start, end })
+  const base = extraGeometry(source).shapes.length - 1
+  const ends = segmentEndpoints(source, base)
+  const preview = ends && previewTriangle(source, { base, ends }, kind)
+  return preview && { source, preview }
+}
+
 export function constructTriangle(drawing: TriangleDrawing, kind: TriangleKind, preview: NonNullable<ReturnType<typeof previewTriangle>>) {
   const { relation, apex } = preview
   const [a, b] = relation.ends

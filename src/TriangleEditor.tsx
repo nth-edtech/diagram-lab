@@ -7,8 +7,8 @@ import { StraightLineSegments } from './StraightLineSegments'
 import { DrawingToolbar, DrawingToolSurface } from './DrawingTools'
 import { applyPointName, drawGeometry, editorPointStyle, type BoardGeometry } from './GeometryBoard'
 import { bisectorArcs, constraintMarks, equalSidesTicks, previewMarkScale, rightAngleSquare, sideTick } from './constructionMarks'
-import { constructBisector, constructMidpoint, constructTriangle, previewBisector, previewTriangle, type Edge, type TriangleKind } from './contextConstruction'
-import { axisSuggestion, drawingPositions, extraGeometry, extraPointStart, geometryIssue, isRay, isShapeHidden, makeStraightLine, pointOnSegment, positionOf, prepareLineSlide, segmentEndpoints, slidePoint, visibleSides, withEqualSidesMark, withGeometry, withHiddenShapes, withPointConstraint, withoutCircle, withoutPoint, withoutRay, withoutSegment,
+import { constructBisector, constructMidpoint, constructTriangle, previewBisector, previewTriangle, previewTrianglePreset, type Edge, type TriangleKind } from './contextConstruction'
+import { axisSuggestion, drawingPositions, extraGeometry, extraPointStart, geometryIssue, isRay, isShapeHidden, makeStraightLine, pointOnSegment, positionOf, prepareLineSlide, segmentEndpoints, segmentNote, segmentNoteLimit, slidePoint, visibleSides, withEqualSidesMark, withGeometry, withHiddenShapes, withPointConstraint, withSegmentNote, withoutCircle, withoutPoint, withoutRay, withoutSegment,
   type DrawingSelection, type GeometryEdit, type LineRef, type ToolbarTool,
 } from './geometry'
 import {
@@ -22,6 +22,7 @@ export type EditorState = { drawing: TriangleDrawing; dirty: boolean }
 type TriangleEditorProps = {
   state: EditorState
   onChange: (state: EditorState) => void
+  draftSaved: boolean
 }
 
 const violet = '#5d42af'
@@ -35,6 +36,7 @@ const triangleLabels: Record<TriangleKind, string> = {
   right: 'Tam giác vuông', rightIsosceles: 'Tam giác vuông cân', equilateral: 'Tam giác đều',
 }
 type ConstructionMode = { kind: 'triangle'; triangle: TriangleKind; edge: Edge }
+  | { kind: 'trianglePreset'; triangle: TriangleKind }
   | { kind: 'bisector'; first: LineRef; second?: LineRef }
 
 function drawBase(board: JXG.Board, b: JXG.Point, c: JXG.Point, visible: boolean | (() => boolean) = true) {
@@ -62,7 +64,36 @@ function drawAltitude(board: JXG.Board, [a, b, c]: JXG.Point[]) {
   })
 }
 
-export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
+function SegmentNoteEditor({ text, onSave }: { text: string; onSave: (value: string) => boolean }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  function close() {
+    setDraft(null)
+    trigger.current?.focus({ preventScroll: true })
+  }
+
+  return (
+    <>
+      <button ref={trigger} type="button" className="fit-drawing" aria-expanded={draft !== null}
+        onClick={() => { if (draft === null) setDraft(text); else close() }}>
+        {text ? 'Sửa ghi chú' : 'Thêm ghi chú'}
+      </button>
+      {draft !== null && <form className="segment-note-form" onSubmit={(event) => {
+        event.preventDefault()
+        if (onSave(draft)) close()
+      }} onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
+        <input aria-label="Nội dung ghi chú" placeholder="Ví dụ 5 cm hoặc Cạnh huyền" autoFocus maxLength={segmentNoteLimit}
+          value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />
+        <button className="editor-button" type="submit" disabled={!draft.trim()}>Lưu ghi chú</button>
+        {text && <button className="delete-selection" type="button" onClick={() => { if (onSave('')) close() }}>Xóa ghi chú</button>}
+        <button className="fit-drawing" type="button" onClick={close}>Hủy</button>
+      </form>}
+    </>
+  )
+}
+
+export function TriangleEditor({ state, onChange, draftSaved }: TriangleEditorProps) {
   const snapshot = useRef(state)
   const activeBoard = useRef<JXG.Board>(null)
   const construction = useRef<BoardGeometry>(null)
@@ -71,7 +102,7 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
   const [selected, setSelected] = useState<DrawingSelection | null>(null)
   const [selectedSpan, setSelectedSpan] = useState<LineSpan | null>(null)
   const [mode, setMode] = useState<ConstructionMode | null>(null)
-  const [undoDeletion, setUndoDeletion] = useState<{ drawing: TriangleDrawing; selection: DrawingSelection } | null>(null)
+  const [undoAction, setUndoAction] = useState<{ drawing: TriangleDrawing; selection: DrawingSelection | null; message: string } | null>(null)
   const segmentHistory = useRef<{ before: TriangleDrawing; after: TriangleDrawing; startPoint: number | null }[]>([])
   const [selectedTool, setTool] = useState<ToolbarTool>('point')
   const [segmentSource, setSegmentSource] = useState<number | null>(null)
@@ -104,7 +135,7 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
   }, [])
 
   const change = useCallback((next: TriangleDrawing, dirty: boolean) => {
-    if (next !== snapshot.current.drawing) setUndoDeletion(null)
+    if (next !== snapshot.current.drawing) setUndoAction(null)
     const latestSegment = segmentHistory.current.at(-1)
     if (latestSegment && latestSegment.after !== next) segmentHistory.current.length = 0
     snapshot.current = { drawing: next, dirty }
@@ -220,6 +251,11 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
     if (selectedSpan) construction.current?.showSpan(selectedSpan)
   }, [bounds, documentRevision, selectedSpan, tool])
 
+  const constructionKind = mode?.kind
+  useEffect(() => {
+    if (constructionKind) workspace.current?.querySelector<HTMLElement>('.drawing-tool-surface')?.focus({ preventScroll: true })
+  }, [constructionKind, tool])
+
   function replace(next: TriangleDrawing, dirty: boolean) {
     cancelConstruction()
     gesture.current = null
@@ -236,12 +272,12 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
   }
 
   function beginConstruction(next: ConstructionMode) {
-    setIssue('')
+    cancelConstruction()
     setMode(next)
     workspace.current?.querySelector<HTMLElement>('.drawing-tool-surface')?.focus({ preventScroll: true })
   }
 
-  function applyContext(next: TriangleDrawing | undefined) {
+  function applyContext(next: TriangleDrawing | undefined, presetName?: string) {
     if (!next) return
     const invalid = !extraGeometry(next).points.every((point) => point === null || isCoordinate(point))
       ? 'Tọa độ nằm ngoài phạm vi vẽ.' : geometryIssue(next)
@@ -249,22 +285,29 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
       setIssue(invalid)
       return
     }
+    const previous = snapshot.current.drawing
+    const selection = activeSelection.current
     cancelConstruction()
     select(null)
-    if (next !== snapshot.current.drawing) {
+    if (next !== previous) {
       change(next, true)
-      setBounds((previous) => [...previous])
+      if (presetName) {
+        setBounds(drawingBounds(next))
+        setUndoAction({ drawing: previous, selection, message: `Đã hoàn tác đặt ${presetName.toLowerCase()}.` })
+        setStatus(`Đã đặt ${presetName.toLowerCase()}.`)
+      } else setBounds((previousBounds) => [...previousBounds])
     }
   }
 
-  function triangleAt(current: Extract<ConstructionMode, { kind: 'triangle' }>, position?: Coordinate, confirm = false) {
+  function triangleAt(current: Extract<ConstructionMode, { triangle: TriangleKind }>, position?: Coordinate, confirm = false) {
     const layer = construction.current
     if (!layer) return
-    const source = snapshot.current.drawing
-    const result = previewTriangle(source, current.edge, current.triangle, position)
+    const drawing = snapshot.current.drawing
+    const preset = current.kind === 'trianglePreset' && position ? previewTrianglePreset(drawing, current.triangle, position) : undefined
+    const result = current.kind === 'triangle' ? previewTriangle(drawing, current.edge, current.triangle, position) : preset?.preview
     if (!result) return
     if (confirm) {
-      applyContext(constructTriangle(source, current.triangle, result))
+      applyContext(constructTriangle(preset?.source ?? drawing, current.triangle, result), preset ? triangleLabels[current.triangle] : undefined)
       return
     }
     const { a, b, apex, relation } = result
@@ -275,7 +318,7 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
     if (current.triangle === 'rightIsosceles') {
       marks.push(sideTick(a, b, unit), sideTick(relation.along === 0 ? a : b, apex, unit))
     }
-    layer.showConstructionPreview([[a, apex, b]], marks)
+    layer.showConstructionPreview([preset ? [a, apex, b, a] : [a, apex, b]], marks)
   }
 
   function bisectorAt(first: LineRef, second?: LineRef, confirm = false) {
@@ -418,7 +461,7 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
     setSegmentSource(null)
     replace(next, true)
     setDocumentRevision((revision) => revision + 1)
-    setUndoDeletion({ drawing: current, selection })
+    setUndoAction({ drawing: current, selection, message: `Đã khôi phục ${selectionLabel(selection, current, true)}.` })
     setStatus(`Đã xóa ${selection.kind === 'circle' ? 'đường tròn' : selectionLabel(selection, current, true)}.`)
     workspace.current?.focus({ preventScroll: true })
   }
@@ -432,13 +475,28 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
     setDocumentRevision((revision) => revision + 1)
   }
 
-  function restoreSelection() {
-    if (!undoDeletion) return
+  function saveSegmentNote({ base, ends }: Edge, text: string) {
+    const current = snapshot.current.drawing
+    const next = withSegmentNote(current, base, ends, text)
+    if (!next) {
+      setIssue('Không lưu được ghi chú. Kiểm tra nội dung và đoạn đang chọn.')
+      return false
+    }
+    if (next !== current) {
+      change(next, true)
+      setBounds((previous) => [...previous])
+      setStatus(text.trim() ? 'Đã lưu ghi chú.' : 'Đã xóa ghi chú.')
+    }
+    return true
+  }
+
+  function restoreAction() {
+    if (!undoAction) return
     setSegmentSource(null)
-    replace(undoDeletion.drawing, true)
-    select(undoDeletion.selection)
+    replace(undoAction.drawing, true)
+    select(undoAction.selection)
     setDocumentRevision((revision) => revision + 1)
-    setStatus(`Đã khôi phục ${selectionLabel(undoDeletion.selection, undoDeletion.drawing, true)}.`)
+    setStatus(undoAction.message)
     workspace.current?.focus({ preventScroll: true })
   }
 
@@ -588,12 +646,24 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
           setIssue('')
           setSegmentSource(null)
           setTool(next)
-        }} />
+        }}>
+          <select className="construction-picker quick-construction" aria-label="Đặt tam giác mẫu"
+            value={mode?.kind === 'trianglePreset' ? mode.triangle : ''} onChange={(event) => {
+              const triangle = event.target.value as TriangleKind
+              if (!triangle) { cancelConstruction(); return }
+              setSegmentSource(null)
+              setTool('point')
+              beginConstruction({ kind: 'trianglePreset', triangle })
+            }}>
+            <option value="">Đặt tam giác mẫu</option>
+            {Object.entries(triangleLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+          </select>
+        </DrawingToolbar>
         <DrawingToolSurface key={`${tool}-${segmentSource}-${documentRevision}`} tool={tool}
           layer={construction} commit={commitGeometry} undoSegment={undoSegment} segmentSource={segmentSource}
           moveIntersection={moveIntersection}
-          constructionMode={mode?.kind === 'triangle' ? {
-            hint: 'Chọn vị trí đỉnh thứ ba trên bảng vẽ.',
+          constructionMode={mode && mode.kind !== 'bisector' ? {
+            hint: mode.kind === 'trianglePreset' ? 'Chọn vị trí đặt hình trên bảng. Nhấn Esc để hủy.' : 'Chọn vị trí đỉnh thứ ba trên bảng vẽ.',
             tap: (position) => triangleAt(mode, position, true),
             preview: (position) => triangleAt(mode, position),
           } : mode?.kind === 'bisector' ? {
@@ -616,11 +686,13 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
           )}
         </DrawingToolSurface>
         <figcaption className="legend">
-          {selected && <span className="selection-status">
+          {selected && <div className="selection-status">
             <span aria-live="polite">Đang chọn <strong>{selectedSpan ? `đoạn ${selectedSpan.map((id) => pointName(drawing, id)).join('–')}` : selectionLabel(selected, drawing)}</strong></span>
             {!mode && selected.kind === 'segment' && <StraightLineSegments drawing={drawing} base={selected.id} selected={selectedSpan} onSelect={setSelectedSpan}
               onEnable={straightPreview !== drawing ? () => replace(straightPreview, true) : undefined} />}
             {!mode && tool === 'point' && selectedEdge && <>
+              <SegmentNoteEditor key={`${documentRevision}-${selectedEdge.base}-${selectedEdge.ends.join('-')}`}
+                text={segmentNote(drawing, selectedEdge.base, selectedEdge.ends)} onSave={(text) => saveSegmentNote(selectedEdge, text)} />
               <button type="button" className="fit-drawing" onClick={() => applyContext(constructMidpoint(drawing, selectedEdge))}>Trung điểm</button>
               <button type="button" className="fit-drawing" onClick={() => applyContext(constructMidpoint(drawing, selectedEdge, true))}>Trung trực</button>
               <select className="construction-picker" aria-label="Dựng tam giác" value="" onChange={(event) => {
@@ -640,13 +712,13 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
               }}>Chọn tia thứ hai</button>}
             {mode?.kind === 'bisector' && mode.second !== undefined && <button type="button" className="fit-drawing"
               onClick={() => bisectorAt(mode.first, mode.second, true)}>Dựng phân giác</button>}
-            {mode && <button type="button" className="fit-drawing" onClick={cancelConstruction}>Hủy dựng</button>}
             {!mode && selected.kind !== 'point' && !virtualSpan && <button type="button" className="fit-drawing"
               onClick={() => changeHiddenShapes([...(drawing.geometry?.hiddenShapes ?? []), selected.id])}>Ẩn hình phụ</button>}
             {!mode && !virtualSpan && (selected.kind !== 'line' || selectedRay) && <button type="button" className="delete-selection" onClick={deleteSelection} title="Phím tắt Delete">
               {selected.kind === 'point' ? 'Xóa điểm' : selected.kind === 'circle' ? 'Xóa đường tròn' : selectedRay ? 'Xóa tia' : 'Xóa đoạn thẳng'}
             </button>}
-          </span>}
+          </div>}
+          {mode && <button type="button" className="fit-drawing" onClick={cancelConstruction}>Hủy dựng</button>}
           {!!drawing.geometry?.hiddenShapes?.length && <button type="button" className="fit-drawing"
             onClick={() => changeHiddenShapes([])}>Hiện hình phụ ({drawing.geometry.hiddenShapes.length})</button>}
           {drawing.stage === 'altitude' && <span><i className="swatch height-line" />{altitudeName} ⟂ {altitudeBase}</span>}
@@ -683,7 +755,8 @@ export function TriangleEditor({ state, onChange }: TriangleEditorProps) {
           </button>
           {issue && <p className="editor-error" role="alert">{issue}</p>}
           {status && <p className="editor-status" role="status">{status}</p>}
-          {undoDeletion && <button className="editor-button undo-deletion" type="button" onClick={restoreSelection}>Hoàn tác</button>}
+          {!empty && draftSaved && <p className="editor-status">Bản nháp đã lưu trên trình duyệt.</p>}
+          {undoAction && <button className="editor-button undo-deletion" type="button" onClick={restoreAction}>Hoàn tác</button>}
         </div>
       </aside>
     </div>

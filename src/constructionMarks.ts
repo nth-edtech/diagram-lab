@@ -1,4 +1,4 @@
-import { axisSuggestion, drawingPositions, isShapeHidden, pointOnSegment, rayTip, segmentEndpoints, segmentProjection, splitEndpoints,
+import { axisSuggestion, drawingPositions, isShapeHidden, midpoint, pointOnSegment, rayTip, segmentEndpoints, segmentProjection, splitEndpoints, visibleSides,
   type EqualSidesMark, type LineRef, type PointConstraint,
 } from './geometry.ts'
 import { angleTolerance, isRightAngle, specialAngles } from './specialAngles.ts'
@@ -23,6 +23,13 @@ export function sideTick(start: Coordinate, end: Coordinate, unit: number, along
 
 function midpointTicks(start: Coordinate, end: Coordinate, unit: number): Coordinate[][] {
   return [sideTick(start, end, unit, 0.25), sideTick(start, end, unit, 0.75)]
+}
+
+function hasTick(paths: Coordinate[][], [a, b]: Coordinate[]) {
+  const same = (point: Coordinate, other: Coordinate) => distance(point, other) < 1e-8
+  return paths.some((path) => path.length === 2 && (
+    (same(path[0], a) && same(path[1], b)) || (same(path[0], b) && same(path[1], a))
+  ))
 }
 
 export function rightAngleSquare(foot: Coordinate, from: Coordinate, start: Coordinate, end: Coordinate, unit: number): Coordinate[] {
@@ -153,16 +160,36 @@ export function constructionMarks(drawing: TriangleDrawing, unit: number,
   for (const mark of drawing.geometry?.equalSides ?? []) {
     if (mark.bases.some((base) => isShapeHidden(drawing, base))) continue
     for (const tick of equalSidesTicks(mark, unit, resolve)) {
-      const same = (point: Coordinate, other: Coordinate) => distance(point, other) < 1e-8
       // Một nửa đoạn đã đánh dấu trung điểm có thể trùng với một cạnh cân.
-      const alreadyMarked = paths.some((path) => path.length === 2 && (
-        (same(path[0], tick[0]) && same(path[1], tick[1])) || (same(path[0], tick[1]) && same(path[1], tick[0]))
-      ))
-      if (!alreadyMarked) paths.push(tick)
+      if (!hasTick(paths, tick)) paths.push(tick)
     }
   }
   const angles = specialAngles(drawing, resolve, markedRight, new Set(bisectors.keys()))
-  for (const angle of angles.right) paths.push(rightAngleSquare(angle.origin, angle.first, angle.origin, angle.second, unit))
+  for (const angle of angles.right) {
+    paths.push(rightAngleSquare(angle.origin, angle.first, angle.origin, angle.second, unit))
+    markedRight.add(angle.vertex)
+  }
+  const rightPoints = [...markedRight].map(resolve).filter((point) => point !== undefined)
+  if (rightPoints.length) {
+    const segments: LineRef[] = [...visibleSides(drawing)]
+    drawing.geometry?.shapes.forEach((shape, index) => { if (shape.kind === 'segment') segments.push(index) })
+    for (const segment of segments) {
+      if (isShapeHidden(drawing, segment)) continue
+      const [a, b] = segmentEndpoints(drawing, segment)?.map(resolve) ?? []
+      if (!a || !b) continue
+      const length = distance(a, b)
+      if (length < 1e-8) continue
+      const center = midpoint(a, b)
+      if (!rightPoints.some((point) => distance(point, center) < 1e-8)) continue
+      if (midpointTicks(a, b, unit).every((tick) => hasTick(paths, tick))) continue
+      // Hai vạch trên mỗi nửa để phân biệt với cặp cạnh cân đã có một vạch.
+      const gap = Math.min(2 * unit / length, 1 / 16)
+      for (const along of [0.25 - gap, 0.25 + gap, 0.75 - gap, 0.75 + gap]) {
+        const tick = sideTick(a, b, unit, along)
+        if (!hasTick(paths, tick)) paths.push(tick)
+      }
+    }
+  }
   let group = -Infinity
   let count = bisectors.size ? 1 : 0
   for (const angle of angles.equal) {

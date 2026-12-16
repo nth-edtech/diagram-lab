@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { constraintMarks, constructionExtensions, constructionMarks, equalSidesTicks } from '../src/constructionMarks.ts'
-import { drawingPositions, positionOf, slidePoint, withGeometry } from '../src/geometry.ts'
+import { drawingPositions, positionOf, slidePoint, withEqualSidesMark, withGeometry, withHiddenShapes, withPointConstraint } from '../src/geometry.ts'
 import { specialAngles } from '../src/specialAngles.ts'
 import { readDrawing } from '../src/triangleDrawing.ts'
 
@@ -22,6 +22,31 @@ test('hai vạch trung điểm bằng nhau và dấu vuông có bốn cạnh b�
   assert.deepEqual(square[4], square[0])
   square.slice(1).forEach(([x, y], i) => near(Math.hypot(x - square[i][0], y - square[i][1]), 0.24))
   assert.equal(constructionMarks(drawing, unit).length, 3)
+})
+
+test('chân vuông góc ở giữa cạnh huyền có hai vạch trên mỗi nửa và giữ dấu vuông', () => {
+  const triangle = { version: 1, stage: 'triangle', vertices: [[0, 0], [0, 4], [4, 0]] }
+  const withFoot = withGeometry(triangle, {
+    kind: 'segment', start: 0, end: [2, 2], snap: { kind: 'projection', base: 'BC', from: 0 },
+  })
+  const model = withEqualSidesMark(withFoot, { vertex: 0, ends: [1, 2], bases: ['AB', 'CA'] })
+  const ticksOnBase = (drawing) => constructionMarks(drawing, unit).filter((path) => (
+    path.length === 2 && Math.abs(path[0][0] + path[0][1] + path[1][0] + path[1][1] - 8) < 1e-8
+  ))
+  const reopened = readDrawing(JSON.stringify(model))
+  const bisector = withPointConstraint(reopened, 3, { kind: 'bisector', base: 'BC', from: 0, arms: ['AB', 'CA'] })
+  for (const drawing of [model, reopened, bisector]) {
+    const ticks = ticksOnBase(drawing)
+    assert.equal(ticks.length, 4)
+    assert.equal(ticks.filter(([a, b]) => (a[0] + b[0]) / 2 < 2).length, 2)
+    assert.ok(constructionMarks(drawing, unit).some((path) => path.length === 5 && Math.hypot(path[0][0] - 2, path[0][1] - 2) < 1e-8))
+  }
+  assert.equal(ticksOnBase(withHiddenShapes(reopened, ['BC'])).length, 0)
+
+  const moved = { ...reopened, vertices: [[0, 0], [0, 4], [5, 0]] }
+  const marks = constructionMarks(moved, unit)
+  assert.equal(marks.filter((path) => path.length === 2).length, 0)
+  assert.ok(marks.some((path) => path.length === 5 && path[0][0] > 0 && path[0][1] > 0))
 })
 
 test('hai cung phân giác có cùng bán kính và số đo sau khi đổi góc', () => {

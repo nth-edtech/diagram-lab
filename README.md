@@ -26,4 +26,33 @@ Mở [http://localhost:5180](http://localhost:5180).
 - **Đường cao tam giác** cho phép kéo đỉnh A hoặc chỉnh vị trí bằng thanh trượt. H tự cập nhật trên đường thẳng BC, kể cả khi nằm ngoài đoạn BC.
 - **Mặt phẳng nghiêng** cho phép đổi góc của mặt dốc không ma sát và quan sát trọng lực, phản lực cùng thành phần trọng lực dọc dốc. Mũi tên được vẽ theo độ lớn tính từ cùng một tỉ lệ.
 
-Chạy `corepack yarn test` để kiểm tra phép phân tích lực và `corepack yarn build` để kiểm tra kiểu dữ liệu và tạo bản build.
+## Dựng hình V2
+
+Mở tab **Dựng hình V2**. Dùng thanh công cụ nhanh để đặt nhiều điểm, vẽ đoạn hoặc đường tròn. Bật **Nối liên tiếp** trong công cụ **Đoạn** hoặc giữ **Shift** và nhấp từ một điểm để nối nhiều đoạn. **Thêm** mở danh mục có tìm kiếm không dấu và lọc theo lớp, chủ đề. Trên màn hình nhỏ, dùng thanh dưới để mở **Công cụ**, **Đối tượng** hoặc **Thuộc tính**. Khi vùng vẽ nhận tiêu điểm, dùng phím mũi tên để di chuyển hoặc tìm đối tượng, **Enter** để đặt hay chọn và **Esc** để hủy thao tác.
+
+Khi khép kín các đoạn đã nối, bấm **Tạo tam giác**, **Tạo tứ giác** hoặc **Tạo đa giác** theo gợi ý để chọn cả hình bằng cách bấm vùng bên trong. Bấm cạnh hoặc cung góc để mở ô nhập ngay trên hình. **Ghi số đo hiện tại** thêm số đo tự cập nhật. **Khóa góc** và **Khóa độ dài** áp dụng ràng buộc theo cạnh hoặc đầu mút giữ nguyên. Nét đứt xem trước hình sau khi áp dụng. Khi có nhiều tia chung đỉnh, chọn cặp tia theo tên trong ô nhập hoặc dùng **Chọn góc** rồi chọn ba điểm. Trên màn hình nhỏ, hình và nét xem trước nằm phía trên ô nhập. Chọn **Bỏ khóa** trong ô nhập để gỡ ràng buộc đã đặt.
+
+V2 tự lưu bản vẽ vào IndexedDB trên thiết bị. **Thư viện** có hình mẫu theo lớp, bản vẽ đã lưu và nút tạo bản vẽ **Hình phẳng/Oxy** hoặc **Không gian/Oxyz**. Nhập JSON hay sao chép bản nháp **Tự vẽ** sẽ tạo bản riêng. Dùng **Xuất hình** để tải SVG hoặc PNG theo khung vừa hình hay góc nhìn hiện tại, hoặc tải JSON để lưu các phép dựng, nhánh nghiệm, thuộc tính và góc nhìn.
+
+Bấm bên trong tam giác hoặc tứ giác để chọn cả đa giác. Bấm một đỉnh hoặc cạnh đã dựng để chọn riêng. Với hình ghép từ nhiều đoạn, kéo một khung bao quanh từ nền trống hoặc bật **Quét chọn** rồi kéo từ bất kỳ chỗ nào trên bảng. Khung chọn các đối tượng nằm trọn bên trong. Giữ **Ctrl** hoặc **⌘** để thêm vào lựa chọn.
+
+Trên bảng hình phẳng, rê chuột vào gần đỉnh, ở phía trong góc. Bấm cung hiện lên để mở ô số đo ngay trên hình. Chọn **Giữ cạnh**, nhập số đo rồi nhấn **Enter**. Đỉnh và cạnh màu tím giữ nguyên, cạnh kia xoay quanh đỉnh và giữ độ dài của nó. Bấm trực tiếp vào cạnh để nhập độ dài theo cách tương tự. Trong ô **Giữ đầu mút**, chọn điểm đứng yên rồi nhập số đo, có thể kèm đơn vị như `65 mm`. Điểm kia dịch dọc theo hướng cạnh và các góc đã khóa tiếp tục được giữ. Các đỉnh phụ thuộc của hình mẫu cập nhật để giữ tính chất hình, chẳng hạn bốn cạnh của hình vuông vẫn bằng nhau. Ứng dụng báo lỗi nếu số đo mới xung đột với phép dựng. Với màn hình cảm ứng, dùng **Chọn góc** rồi chạm vào đỉnh của hình đang chọn.
+
+## Build production và kiểm thử
+
+```sh
+corepack yarn build
+corepack yarn preview --host 127.0.0.1 --port 4180 --strictPort
+```
+
+Mở [bản preview production](http://127.0.0.1:4180). Có thể phục vụ toàn bộ thư mục `dist/` trên máy chủ tĩnh. Dùng HTTPS hoặc localhost để service worker tải và lưu các tài nguyên cho lần mở ngoại tuyến tiếp theo. Trình duyệt giữ riêng thư viện bản vẽ theo địa chỉ trang.
+
+```sh
+corepack yarn test
+corepack yarn playwright install chromium firefox webkit
+corepack yarn test:e2e
+```
+
+Lệnh `test:e2e` tự mở Vite preview trên cổng 4180. Thoát phiên preview thủ công trước khi chạy lệnh. Bộ kiểm thử chạy trên Chromium, Firefox, WebKit và một cấu hình mô phỏng cảm ứng.
+
+Xem [ma trận chương trình và nghiệm thu](docs/v2-curriculum.md).

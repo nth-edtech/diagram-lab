@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { axisSuggestion, makeStraightLine, positionOf, slidePoint, withGeometry, withPointConstraint, withoutSegment } from '../src/geometry.ts'
+import { axisSuggestion, makeStraightLine, positionOf, segmentNote, slidePoint, withGeometry, withPointConstraint, withSegmentNote, withoutPoint, withoutSegment } from '../src/geometry.ts'
 import { straightLine } from '../src/straightLine.ts'
 import { readDrawing } from '../src/triangleDrawing.ts'
 
@@ -37,6 +37,28 @@ test('gợi ý trung điểm trả về mục tiêu mà không đổi vị trí 
   const detached = slidePoint(shifted, 5, [2.5, 1])
   assert.equal(detached.geometry.constraints[5].kind, 'axis')
   assert.deepEqual(positionOf(slidePoint(detached, 4, [4, 1]), 5), [2.5, 0])
+})
+
+test('ghi chú theo đúng đoạn con khi trượt điểm, mở tệp và xóa đoạn khác', () => {
+  let model = withGeometry({ version: 1, stage: 'points', vertices: [] }, { kind: 'segment', start: [-3, 2], end: [3, 2] })
+  model = withGeometry(model, { kind: 'segment', start: [-3, 0], end: [3, 0] })
+  model = withGeometry(model, { kind: 'point', at: [0, 0], snap: { kind: 'onSegment', base: 1, along: 0.5 } })
+  model = withSegmentNote(model, 1, [5, 6], 'Cạnh đáy')
+  model = withSegmentNote(model, 1, [5, 7], '  5 cm  ')
+  const reopened = readDrawing(JSON.stringify(model))
+  const moved = slidePoint(reopened, 7, [1.5, 0])
+  assert.deepEqual(positionOf(moved, 7), [1.5, 0])
+  assert.equal(segmentNote(moved, 1, [7, 5]), '5 cm')
+  assert.equal(segmentNote(moved, 1, [5, 6]), 'Cạnh đáy')
+  assert.equal(withSegmentNote(moved, 1, [3, 5], 'Sai đoạn'), undefined)
+
+  const remapped = readDrawing(JSON.stringify(withoutSegment(moved, 0)))
+  assert.equal(segmentNote(remapped, 0, [5, 7]), '5 cm')
+  const edited = withSegmentNote(remapped, 0, [7, 5], '6 cm')
+  assert.equal(segmentNote(edited, 0, [5, 7]), '6 cm')
+  assert.equal(segmentNote(withSegmentNote(edited, 0, [5, 7], ''), 0, [5, 7]), '')
+  assert.equal(segmentNote(withoutPoint(edited, 7), 0, [5, 7]), '')
+  assert.equal(withoutSegment(edited, 0).geometry.segmentNotes, undefined)
 })
 
 test('giữ chân vuông góc và phân giác trên đường đã có điểm trượt khi kéo đỉnh', () => {
