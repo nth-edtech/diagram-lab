@@ -65,6 +65,29 @@ test('Phân giác từ cung đa giác giữ đúng phía trong sau khi lưu và 
   verify(moveObject(loaded, vertices[2].id, [2.2, 2.4, 0]), false)
 })
 
+test('Nét phân giác dừng ở biên đầu tiên và giữ điểm phụ thuộc đã lưu trên tia', () => {
+  const vertices = [[0, 0, 0], [6, 0, 0], [6, 6, 0], [4, 6, 0], [4, 2, 0], [2, 2, 0], [2, 6, 0], [0, 6, 0]]
+    .map((at) => node('point', [], at))
+  const [a, b, , , , notch, , h] = vertices
+  const polygon = node('polygon', vertices.map((vertex) => vertex.id))
+  const direct = node('polygonBisector', [polygon.id], [0])
+  const byPoints = node('bisector', [b.id, a.id, h.id])
+  const ab = node('segment', [a.id, b.id]), ah = node('segment', [a.id, h.id])
+  const byRays = node('bisectorRays', [ab.id, ah.id], [0])
+  const dependent = node('onLine', [direct.id], [7])
+  const original = { ...newDocument(), objects: [...vertices, polygon, ab, ah, direct, byPoints, byRays, dependent] }
+  const drawing = readDocument(JSON.stringify(original))
+  const results = resolveObjects(drawing.objects)
+  const scene = makeScene(drawing, results)
+  const pointOnBoundary = camera(drawing.view, 'plane').project(notch.values)
+  for (const bisector of [direct, byPoints, byRays]) {
+    const end = scene.find((item) => item.id === bisector.id && item.kind === 'path').points.at(-1)
+    close(end[0], pointOnBoundary[0])
+    close(end[1], pointOnBoundary[1])
+  }
+  closePoint(valueOf(results, dependent.id).at, [7 / Math.SQRT2, 7 / Math.SQRT2, 0])
+})
+
 test('Phân giác tam giác dừng tại cạnh đối diện và chân chạy theo hình sau khi mở lại', () => {
   const a = node('point', [], [0, 0, 0], 'A')
   const b = node('point', [], [6, 0, 0], 'B')

@@ -1,9 +1,10 @@
-import { circlePoint } from './geometry.ts'
+import { circlePoint, intersectLines } from './geometry.ts'
 import { edgeKey, endpoints } from './boundary.ts'
 import { decorations } from './decorations.ts'
-import { unitInCm, type DocumentV2, type Result, type Solid, type Style, type Value } from './model.ts'
+import { unitInCm, type Construction, type DocumentV2, type Line, type Polygon, type Result, type Solid, type Style, type Value } from './model.ts'
+import { polygonVertexIds } from './polygonEdit.ts'
 import { meshEdges } from './solids.ts'
-import { format, valueAnchor } from './tools/common.ts'
+import { format, polygonCorner, valueAnchor } from './tools/common.ts'
 import { EPS, TAU, add, basis, cross, distance, dot, lerp, rad, scale, sub, type Vec } from './vector.ts'
 
 export const width = 900
@@ -98,6 +99,28 @@ function clipped(a: ScreenPoint, b: ScreenPoint, extent: 'line' | 'ray' | 'segme
 }
 
 const pixel = ([x, y]: ScreenPoint): Pixel => [x, y]
+
+function bisectorWithinPolygon(ray: Line, polygon: Polygon): Line | undefined {
+  let nearest: Vec | undefined, best = Infinity
+  for (const [index, a] of polygon.points.entries()) {
+    const b = polygon.points[(index + 1) % polygon.points.length]
+    if (distance(a, b) <= EPS) continue
+    const [hit] = intersectLines(ray, { kind: 'line', a, b, extent: 'segment' })
+    if (!hit) continue
+    const gap = distance(ray.a, hit)
+    if (gap > EPS && gap < best) { nearest = hit; best = gap }
+  }
+  if (nearest) return { ...ray, b: nearest, extent: 'segment' }
+}
+
+function bisectorCornerRefs(object: Construction, byId: Map<string, Construction>) {
+  if (object.op === 'bisector') return object.refs
+  if (object.op !== 'bisectorRays' || object.values[0] !== 0) return
+  const first = byId.get(object.refs[0]), second = byId.get(object.refs[1])
+  const a = first && endpoints(first), b = second && endpoints(second)
+  const vertex = a?.find((id) => b?.includes(id))
+  if (vertex && a && b) return [a.find((id) => id !== vertex), vertex, b.find((id) => id !== vertex)]
+}
 
 export function sceneAxes(document: DocumentV2, frame?: CameraFrame): Primitive[] {
   if (!document.view.axes) return []
@@ -272,11 +295,38 @@ export function makeScene(document: DocumentV2, results: Map<string, Result>, fr
   const visible = document.objects.filter((object) => !hidden.has(object.id) && !linked(object)
     && (object.op !== 'part' || !hidden.has(object.refs[0])))
     .sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0))
+  const byId = new Map(document.objects.map((object) => [object.id, object]))
+  const hasDetachedBisectors = visible.some((object) => object.op === 'bisector' || object.op === 'bisectorRays')
+  const polygons = hasDetachedBisectors ? visible.flatMap((object) => {
+    const result = results.get(object.id)
+    const value = result && 'value' in result ? result.value : undefined
+    return value?.kind === 'polygon' && value.closed
+      ? [{ polygon: value, ids: polygonVertexIds(document, results, object, value) }] : []
+  }).reverse() : []
   const marks = document.mode === 'plane' ? decorations(visible, results) : new Map<string, Value[]>()
   for (const labels of [false, true]) for (const object of visible) {
     const result = results.get(object.id)
     if (!result || 'error' in result || ['point', 'label', 'mark'].includes(result.value.kind) !== labels) continue
-    paint(result.value, object.id, object.style ?? {}, object.name)
+    let drawable: Value | undefined = result.value
+    if (drawable.kind === 'line' && drawable.extent === 'ray') {
+      const parent = object.op === 'polygonBisector' ? results.get(object.refs[0]) : undefined
+      let polygon = parent && 'value' in parent && parent.value.kind === 'polygon' ? parent.value : undefined
+      const refs = !polygon && bisectorCornerRefs(object, byId)
+      if (refs) {
+        const [a, vertex, b] = refs
+        polygon = polygons.find(({ polygon, ids }) => {
+          if (!a || !b) return false
+          const i = ids.indexOf(vertex), n = ids.length
+          if (i < 0) return false
+          const prev = ids[(i + n - 1) % n], next = ids[(i + 1) % n]
+          return ((prev === a && next === b) || (prev === b && next === a)) && !polygonCorner(polygon, i).reflex
+        })?.polygon
+      }
+      // Chỉ cắt nét vẽ để các điểm đã dựng từ tia cũ vẫn giữ nguyên vị trí.
+      if (polygon) drawable = bisectorWithinPolygon(drawable, polygon)
+    }
+    if (!drawable) continue
+    paint(drawable, object.id, object.style ?? {}, object.name)
     const hideMarks = object.refs.some((id) => bundledIds.has(id)) || bundled.some((other) => other.op === 'part' && other.refs[0] === object.id)
     if (!hideMarks) marks.get(object.id)?.forEach((mark) => paint(mark, object.id, mark.kind === 'line'
       ? { color: object.style?.color ?? '#737b96', dash: true, width: 1 }

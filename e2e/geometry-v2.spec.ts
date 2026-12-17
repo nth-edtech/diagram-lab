@@ -884,6 +884,31 @@ test('dựng đường cao và trung tuyến từ cung góc rồi kéo chân ra 
   }
 })
 
+test('hai phân giác của hình vuông dừng đúng tại hai đỉnh đối diện', async ({ page }, testInfo) => {
+  await studio(page)
+  const click = async (x: number, y: number) => {
+    const at = await coordinates(page, x, y)
+    if (testInfo.project.name === 'touch') await page.touchscreen.tap(at.x, at.y)
+    else await page.mouse.click(at.x, at.y)
+  }
+  await tool(page, 'Hình vuông')
+  await click(290, 430)
+  const [a, b, c, d] = await Promise.all(['A', 'B', 'C', 'D'].map((name) => pointPosition(page, name)))
+  for (const [vertex, target, y] of [[a, c, -24], [d, b, 24]] as const) {
+    await click(vertex.x + 24, vertex.y + y)
+    const angle = page.getByRole('form', { name: 'Chỉnh góc trên hình' })
+    await angle.getByRole('button', { name: 'Dựng phân giác trong' }).click()
+    const drawn = canvas(page).locator('g[data-object] > path[stroke="#066e63"]').first()
+    const end = await drawn.evaluate((element) => {
+      const path = element as SVGPathElement
+      const p = path.getPointAtLength(path.getTotalLength())
+      return { x: p.x, y: p.y }
+    })
+    expect(end.x).toBeCloseTo(target.x, 2)
+    expect(end.y).toBeCloseTo(target.y, 2)
+  }
+})
+
 test('chỉ gợi ý đổi đầu giữ khi sửa độ dài được và nêu rõ cả hai ràng buộc khi bị chặn', async ({ page }, testInfo) => {
   await studio(page)
   const a = node('point', [], [-3, -2, 0], 'A')
